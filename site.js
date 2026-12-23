@@ -35,14 +35,32 @@ function chooseFiles(){
  input.onchange=()=>start(Array.from(input.files))
  label.append(input);label.className='wrap picker';main.append(label)
 }
-function home(){const {affiliation,heading,lab,group,intro,joinTitle,joinText}=data.home[0];return `<section class="hero"><canvas aria-hidden="true"></canvas><div class="wrap"><small>${affiliation}</small>
-<h1>${heading}<br>${lab.replace(/^YUK/,'<span>YUK</span>')}</h1><h2>${group}</h2><p>${intro}</p><a class="cta" href="#Research">Explore research <b>↗</b></a></div></section>
+function highlights(){
+ // Journal numbers follow the two rows of the original 976 × 534 cover sheet.
+ const covers=[15,60,43,119,114,51,93,100,52,41]
+ const tiles=covers.map((number,i)=>{
+  const paper=data.journal.find(row=>row.number===String(number))
+  const label=paper ? `${paper.title} (${paper.year})` : `Journal article #${number}`
+  const url=paper?.url || '#Publication/Journal'
+  const x=[11,203,397,593,788][i%5],y=i<5?4:270
+  return `<a href="${url}" target="_blank" rel="noopener" aria-label="${label}">
+   <svg viewBox="${x} ${y} 172 228" aria-hidden="true"><image href="images/publications/journal-covers.png" width="976" height="534"/></svg>
+   <span>${label}</span></a>`
+ }).join('')
+ return `<section class="highlights"><h2>Publication Highlights</h2><div class="covers">${tiles}</div></section>`
+}
+function home(){const {affiliation,heading,lab,group,intro,joinTitle,joinText}=data.home[0];return `<section class="hero"><div class="wrap"><div class="welcome"><small>${affiliation}</small>
+<h1>${heading}<br>${lab.replace(/^YUK/,'<span>YUK</span>')}</h1><h2>${group}</h2><p>${intro}</p><a class="cta" href="#Research">Explore research <b>↗</b></a></div>${highlights()}</div></section>
 <div class="wrap columns"><section><h2>Research</h2>${Object.keys(research).map((k,i)=>`<a class="row topic" href="#Research/${k}"><time>0${i+1}</time><span>${k}</span>→</a>`).join('')}</section><section><h2>News <a href="#Community">View all ↗</a></h2>${storyList(4)}</section></div>
 <section class="join"><div class="wrap"><h2>${joinTitle}</h2><p>${joinText}</p>${mail}</div></section>`}
 function content(p,t){
  if(p==='Research'){
   if(!research[t])return '';const {title,summary,example,images=''}=research[t]
   const sources=images.split('|').map(src=>src.trim()).filter(src=>/^images\/research\/[\w.-]+$/i.test(src))
+  if(location.hostname==="127.0.0.1" || location.hostname==="localhost"){
+   const i=sources.indexOf("images/research/machine-learning-1.png")
+   if(i>=0)sources[i]+="?preview="+Date.now()
+  }
   const controls=sources.length>1?`<div class="figures">${sources.map((src,i)=>`<button type="button" data-src="${src}" aria-pressed="${i===0}">Fig. ${i+1}</button>`).join('')}</div>`:''
   const gallery=sources.length?`<figure>${controls}<a href="${sources[0]}" target="_blank" rel="noopener"><img src="${sources[0]}" alt="${title} — Fig. 1"></a></figure>`:''
   return `<section class='study'><div><small>${t}</small><h2>${title}</h2>${[summary,example].join('\n').split('\n').filter(Boolean).map(text=>`<p>${text}</p>`).join('')}</div>${gallery}</section>`
@@ -85,36 +103,16 @@ function render(){
  nav.innerHTML=Object.keys(pages).map(k=>`<a href="#${k}" ${k===p?'aria-current="page"':''}>${k}</a>`).join('')
  menu(false)
  main.innerHTML=p==='Home'?home():`<div class="banner"><div class="wrap"><a href="#Home">Home</a> &nbsp; / &nbsp; ${p}<h1>${p}</h1></div></div><div class="wrap inside"><div class="tabs">${tabs.length>1?tabs.map(k=>`<a href="#${p}/${k}" ${k===t?'aria-current="page"':''}>${k}</a>`).join(''):''}</div>${content(p,t)}</div>`
- if(p==='Home')draw()
+ main.querySelectorAll('.backdrop + img').forEach(img=>{
+  if(img.naturalWidth)trimPreview(img)
+  else img.addEventListener('load',()=>trimPreview(img),{once:true})
+ })
  main.focus({preventScroll:true});scrollTo(0,0)
  if(story>=0){
   const article=main.querySelectorAll('.news-item')[story]
   article.open=true
   article.querySelector('summary').focus({preventScroll:true})
   article.scrollIntoView({block:'start'})
- }
-}
-window.onresize=draw
-function draw(){
- const c=document.querySelector('canvas')
- if(!c)return
- const ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,d=Math.min(devicePixelRatio,2)
- c.width=w*d;c.height=h*d
- ctx.scale(w*d/720,h*d/480)
- ctx.fillStyle='#a6c6ff'
- // A single folded sheet of dots, echoing the lattice in the lab mark.
- for(let row=0;row<56;row++){
-  const v=row/55
-  for(let col=0;col<104;col++){
-   const u=col/103
-   const x=10+u*630+v*105
-   const y=132+v*205+88*Math.sin(6.5*u+v*2.6)-55*u+32*Math.cos(4*u+3*v)
-   const light=.5+.5*Math.cos(6.5*u+v*2.6)
-   ctx.globalAlpha=(.26+.72*light)*Math.min(1,u*5,(1-u)*9)
-   ctx.beginPath()
-   ctx.arc(x,y,.8+1.2*light+.38*v,0,Math.PI*2)
-   ctx.fill()
-  }
  }
 }
 if(location.protocol==='file:')chooseFiles();else start()
@@ -208,12 +206,45 @@ function publication(tab,r){
  </section>`
 }
 
+function preview(photo,name){
+ return photo?`<img class="backdrop" loading="lazy" src="${photo}" alt="">${picture(photo,name)}`:''
+}
+
+// Some photos already have white padding baked into the file.
+function trimPreview(img){
+ const canvas=document.createElement('canvas')
+ const scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight))
+ const w=canvas.width=Math.round(img.naturalWidth*scale)
+ const h=canvas.height=Math.round(img.naturalHeight*scale)
+ const ctx=canvas.getContext('2d')
+ ctx.drawImage(img,0,0,w,h)
+ let pixels
+ try{pixels=ctx.getImageData(0,0,w,h).data}
+ catch{return} // Local file previews may disallow pixel access.
+ function blank(start,step,count){
+  for(let i=start;count--;i+=step){
+   if(pixels[i+3] && Math.min(pixels[i],pixels[i+1],pixels[i+2])<246)return false
+  }
+  return true
+ }
+ let top=0,bottom=h,left=0,right=w
+ while(top<h && blank(top*w*4,4,w))top++
+ while(bottom>top && blank((bottom-1)*w*4,4,w))bottom--
+ while(left<w && blank(left*4,w*4,h))left++
+ while(right>left && blank((right-1)*4,w*4,h))right--
+ if(right<=left || bottom<=top || Math.max(top,h-bottom,left,w-right)<5)return
+ canvas.width=right-left
+ canvas.height=bottom-top
+ ctx.drawImage(img,-left,-top,w,h)
+ img.previousElementSibling.src=img.src=canvas.toDataURL()
+}
+
 function facility({name,description,photo}){
  const lines=description.split('\n').filter(Boolean)
  const info=lines.length>2
   ?`<details><summary>Details</summary><ul>${lines.map(line=>`<li>${line}</li>`).join('')}</ul></details>`
   :lines.map(line=>`<p>${line}</p>`).join('')
- return `<section>${photo?`<a href="${photo}" target="_blank" rel="noopener">${picture(photo,name)}</a>`:''}<h2>${name}</h2>${info}</section>`
+ return `<section>${photo?`<a href="${photo}" target="_blank" rel="noopener">${preview(photo,name)}</a>`:''}<h2>${name}</h2>${info}</section>`
 }
 
 function newsItem({date,title,body='',links='',notice}){
@@ -238,7 +269,7 @@ function photoBoard(id){
  if(id&&index<0)return back+'<p>Album not found.</p>'
  if(index<0)return '<div class="albums">'+posts.map(p=>`
   <section><a style="display:block;color:inherit" href="${p.href}">
-   <div class="album-photo">${picture(p.images[0],'')}</div>
+   <div class="album-photo">${preview(p.images[0],'')}</div>
    <h2>${p.title}</h2><small>${p.images.length} photo${p.images.length===1?'':'s'}</small>
   </a></section>`).join('')+'</div>'
  const post=posts[index]
