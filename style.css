@@ -192,3 +192,26 @@ button.album-photo{position:relative;display:block;width:100%;padding:0;cursor:z
 .viewer>button{margin-left:auto}
 .viewer button:hover{color:var(--blue)}
 body:has(.viewer[open]){overflow:hidden}
+
+/* Home and interactive lattice */
+.home .wrap{width:min(84.45%,1216px)}
+.home header:before,.home .logo img{display:none}
+.home .logo svg{border:0;padding:0}
+.home nav{font-size:16px;gap:clamp(18px,2.4vw,35px)}
+.hero{overflow:hidden}
+.hero .wrap{position:relative;display:block;padding:clamp(64px,5.8vw,84px) 0 clamp(88px,7.6vw,110px)}
+.welcome{position:relative;z-index:1;width:50%}
+.crystal{display:block;position:absolute;width:56%;height:auto;aspect-ratio:1.15;right:-6%;top:50%;transform:translateY(-50%);background:radial-gradient(ellipse closest-side,#102958,#081323 58%,transparent);cursor:grab;touch-action:none;user-select:none}
+.crystal:active{cursor:grabbing}
+.crystal:focus-visible{outline:1px solid var(--blue);outline-offset:-4px}
+.journals{margin-bottom:72px}
+.journals .highlights:before{inset:-10% -5%}
+@media(min-width:1001px){
+ .journals .covers{grid-template-columns:repeat(10,1fr);column-gap:1.5%}
+}
+@media(max-width:740px){
+ .hero .wrap{padding:44px 0 0}
+ .welcome{width:100%}
+ .crystal{position:relative;transform:none;top:auto;right:auto;width:100%;margin:12px auto}
+ .journals .highlights{margin-top:0}
+}

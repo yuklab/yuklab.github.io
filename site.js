@@ -50,7 +50,8 @@ function highlights(){
  return `<section class="highlights"><h2>Publication Highlights</h2><div class="covers">${tiles}</div></section>`
 }
 function home(){const {affiliation,heading,lab,group,intro,joinTitle,joinText}=data.home[0];return `<section class="hero"><div class="wrap"><div class="welcome"><small>${affiliation}</small>
-<h1>${heading}<br>${lab.replace(/^YUK/,'<span>YUK</span>')}</h1><h2>${group}</h2><p>${intro}</p><a class="cta" href="#Research">Explore research <b>↗</b></a></div>${highlights()}</div></section>
+<h1>${heading}<br>${lab.replace(/^YUK/,'<span>YUK</span>')}</h1><h2>${group}</h2><p>${intro}</p><a class="cta" href="#Research">Explore research <b>↗</b></a></div><canvas class="crystal" tabindex="0" aria-label="Face-centered cubic lattice. Hover over a face, edge or corner for diffraction. Drag or use arrow keys to rotate. Space pauses or resumes rotation."></canvas></div></section>
+<div class="wrap journals">${highlights()}</div>
 <div class="wrap columns"><section><h2>Research</h2>${Object.keys(research).map((k,i)=>`<a class="row topic" href="#Research/${k}"><time>0${i+1}</time><span>${k}</span>→</a>`).join('')}</section><section><h2>News <a href="#Community">View all ↗</a></h2>${storyList(4)}</section></div>
 <section class="join"><div class="wrap"><h2>${joinTitle}</h2><p>${joinText}</p>${mail}</div></section>`}
 function content(p,t){
@@ -91,7 +92,10 @@ function menu(open){nav.classList.toggle('open',open);button.setAttribute('aria-
 button.onclick=()=>menu(!nav.classList.contains('open'))
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
 nav.onclick=()=>menu(false)
+let removeCrystal
 function render(){
+ removeCrystal?.()
+ removeCrystal = null
  let [p,...rest]=location.hash.slice(1).split('/')
  if(!Object.hasOwn(pages,p))p='Home'
  const story=p==='Community'&&rest[0]==='News'&&rest.length===2
@@ -99,10 +103,12 @@ function render(){
  if(story>=0)rest.pop()
  if(p==="Community"&&rest[0]==="Photo")rest.length=1
  const tabs=Object.keys(pages[p]||{}),t=tabs.find(k=>encodeURI(k)===rest.join('/'))||tabs[0]
+ document.body.classList.toggle('home',p==='Home')
  document.title=p+' · YUK Lab | KAIST'
  nav.innerHTML=Object.keys(pages).map(k=>`<a href="#${k}" ${k===p?'aria-current="page"':''}>${k}</a>`).join('')
  menu(false)
  main.innerHTML=p==='Home'?home():`<div class="banner"><div class="wrap"><a href="#Home">Home</a> &nbsp; / &nbsp; ${p}<h1>${p}</h1></div></div><div class="wrap inside"><div class="tabs">${tabs.length>1?tabs.map(k=>`<a href="#${p}/${k}" ${k===t?'aria-current="page"':''}>${k}</a>`).join(''):''}</div>${content(p,t)}</div>`
+ if(p==="Home") removeCrystal = mountCrystal(main.querySelector('.crystal'))
  main.querySelectorAll('.backdrop + img').forEach(img=>{
   if(img.naturalWidth)trimPreview(img)
   else img.addEventListener('load',()=>trimPreview(img),{once:true})
